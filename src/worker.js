@@ -4,7 +4,7 @@ const encoder = new TextEncoder();
 
 export default {
   async fetch(request, env) {
-    if (!env.PASSWORD_HASH || !env.SESSION_SECRET) {
+    if ((!env.PORTFOLIO_PASSWORD && !env.PASSWORD_HASH) || !env.SESSION_SECRET) {
       return send("Portfolio configuration is unavailable.", 503, "text/plain; charset=utf-8");
     }
 
@@ -54,7 +54,7 @@ async function login(request, env) {
   }
 
   const body = new URLSearchParams(await request.text());
-  if (!await verifyPassword(body.get("password") || "", env.PASSWORD_HASH)) {
+  if (!await verifyPassword(body.get("password") || "", env)) {
     return send(gatePage(env.SITE_TITLE, "Incorrect password."), 401);
   }
 
@@ -147,7 +147,7 @@ async function authenticated(request, env) {
 async function sessionKey(env) {
   return crypto.subtle.importKey(
     "raw",
-    encoder.encode(`${env.SESSION_SECRET}\n${env.PASSWORD_HASH}`),
+    encoder.encode(`${env.SESSION_SECRET}\n${env.PORTFOLIO_PASSWORD || env.PASSWORD_HASH}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign", "verify"]
@@ -172,7 +172,21 @@ async function validSignature(value, signature, env) {
   }
 }
 
-async function verifyPassword(password, configuredHash) {
+async function verifyPassword(password, env) {
+  if (env.PORTFOLIO_PASSWORD) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(env.SESSION_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const candidate = await crypto.subtle.sign("HMAC", key, encoder.encode(password));
+    const expected = await crypto.subtle.sign("HMAC", key, encoder.encode(env.PORTFOLIO_PASSWORD));
+    return equalBytes(new Uint8Array(candidate), new Uint8Array(expected));
+  }
+
+  const configuredHash = env.PASSWORD_HASH || "";
   const fields = configuredHash.split("$");
   if (fields.length !== 5 || fields[0] !== "pbkdf2" || fields[1] !== "sha256") return false;
 

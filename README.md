@@ -4,9 +4,9 @@ A minimal Cloudflare Worker portfolio with one shared password, no database, and
 
 ## Security Model
 
-The Worker executes before Cloudflare serves any asset. It validates a `PBKDF2-SHA-256` password hash stored as a Cloudflare secret and issues a signed, HTTP-only cookie after login. The portfolio page and product image are not returned without a valid cookie.
+The Worker executes before Cloudflare serves any asset. It reads the shared password from an encrypted Cloudflare runtime secret and issues a signed, HTTP-only cookie after login. The portfolio page and product image are not returned without a valid cookie.
 
-Changing `PASSWORD_HASH` invalidates all existing sessions automatically, so rotating the password does not require a user list or database.
+Changing `PORTFOLIO_PASSWORD` invalidates all existing sessions automatically, so rotating the password does not require a user list or database.
 
 ## Cloudflare Deployment
 
@@ -26,27 +26,14 @@ The app initially deploys to its `workers.dev` address. A custom domain such as 
 
 Before sharing the deployed URL, open the Worker in Cloudflare and add these encrypted secrets under **Settings > Variables and Secrets**:
 
-- `PASSWORD_HASH`: output from `npm run hash-password`
+- `PORTFOLIO_PASSWORD`: the strong shared password you will give visitors
 - `SESSION_SECRET`: output from `openssl rand -base64 48`
 
-Do not add the plain password to Cloudflare or GitHub.
-
-## Creating The Shared Password
-
-Generate a strong password hash locally without saving the plaintext value in the repo:
-
-```sh
-read -s PORTFOLIO_PASSWORD
-export PORTFOLIO_PASSWORD
-npm run hash-password
-unset PORTFOLIO_PASSWORD
-```
-
-Copy the printed `pbkdf2$...` value into the Cloudflare `PASSWORD_HASH` secret.
+Do not add the password to GitHub or a plaintext variable. Cloudflare Secret values are encrypted and hidden in its dashboard after saving.
 
 ## Weekly Password Rotation
 
-Run the hash command with the new shared password, replace `PASSWORD_HASH` in Cloudflare, and deploy a new Worker version if Cloudflare requests it. Old browser sessions fail immediately because the password hash is part of the cookie-signing key.
+Replace the `PORTFOLIO_PASSWORD` runtime secret in Cloudflare with the new shared password and deploy a new Worker version if Cloudflare requests it. Old browser sessions fail immediately because the password is part of the cookie-signing key.
 
 ## Local Development
 
