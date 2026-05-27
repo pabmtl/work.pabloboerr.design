@@ -8,6 +8,8 @@ The Worker executes before Cloudflare serves any asset. It reads the shared pass
 
 Changing `PORTFOLIO_PASSWORD` invalidates all existing sessions automatically, so rotating the password does not require a user list or database.
 
+The gate also sends `X-Robots-Tag: noindex, nofollow, noarchive`, serves a blocking `robots.txt`, rate-limits login attempts, and keeps sessions to 12 hours.
+
 ## Cloudflare Deployment
 
 The Cloudflare Worker project should be connected to the GitHub repository `pabmtl/work.pabloboerr.design`.
@@ -28,6 +30,7 @@ Before sharing the deployed URL, open the Worker in Cloudflare and add these enc
 
 - `PORTFOLIO_PASSWORD`: the strong shared password you will give visitors
 - `SESSION_SECRET`: output from `openssl rand -base64 48`
+- `ALLOWED_HOST`: optional, set to `work.pabloboerr.design` after the custom domain is connected
 
 Do not add the password to GitHub or a plaintext variable. Cloudflare Secret values are encrypted and hidden in its dashboard after saving.
 
@@ -48,4 +51,9 @@ npm run dev
 
 ## Additional Protection
 
-For broad sharing, configure a Cloudflare rate-limiting rule or Turnstile challenge on `POST /login`. The Worker intentionally has no database-backed login-attempt store.
+For maximum protection:
+
+1. Connect `work.pabloboerr.design` as a custom domain.
+2. Set `ALLOWED_HOST=work.pabloboerr.design` as a plaintext runtime variable.
+3. Disable the `workers.dev` route in Cloudflare and keep `workers_dev=false` if you add that setting later.
+4. Optionally add Cloudflare Turnstile to the login form if the URL is shared broadly.

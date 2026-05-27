@@ -1,5 +1,5 @@
 const AUTH_COOKIE = "portfolio_session";
-const SESSION_SECONDS = 60 * 60 * 24 * 7;
+const SESSION_SECONDS = 60 * 60 * 12;
 const encoder = new TextEncoder();
 
 export default {
@@ -9,10 +9,19 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (env.ALLOWED_HOST && url.hostname !== env.ALLOWED_HOST) {
+      return send("Not found", 404, "text/plain; charset=utf-8");
+    }
 
     if (request.method === "GET" && url.pathname === "/styles.css") {
       const asset = await env.ASSETS.fetch(request);
       return withHeaders(asset, { "Cache-Control": "public, max-age=3600" });
+    }
+
+    if (request.method === "GET" && url.pathname === "/robots.txt") {
+      return send("User-agent: *\nDisallow: /\n", 200, "text/plain; charset=utf-8", {
+        "Cache-Control": "public, max-age=3600"
+      });
     }
 
     if (request.method === "GET" && url.pathname === "/") {
@@ -48,6 +57,16 @@ export default {
 };
 
 async function login(request, env) {
+  if (env.LOGIN_RATE_LIMITER) {
+    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const { success } = await env.LOGIN_RATE_LIMITER.limit({ key: clientIp });
+    if (!success) {
+      return send(gatePage(env.SITE_TITLE, "Too many attempts. Try again shortly."), 429, undefined, {
+        "Retry-After": "60"
+      });
+    }
+  }
+
   const contentLength = Number(request.headers.get("content-length") || "0");
   if (contentLength > 4096) {
     return send(gatePage(env.SITE_TITLE, "Unable to process that request."), 400);
@@ -71,6 +90,7 @@ function securityHeaders(contentType) {
       "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow, noarchive",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY"
   };
@@ -261,7 +281,7 @@ function gatePage(title = "Pablo Boerr - Private Portfolio", error = "") {
     <form action="/login" method="post" class="gate-form">
       <label for="password">Password</label>
       <div class="input-row">
-        <input id="password" name="password" type="password" required autocomplete="current-password" autofocus>
+        <input id="password" name="password" type="password" required autocomplete="off" autofocus>
         <button type="submit">Enter</button>
       </div>
       ${feedback}
