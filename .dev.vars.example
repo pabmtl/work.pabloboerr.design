@@ -1,0 +1,6 @@
+# Local-only Worker secrets. Copy this file to .dev.vars for local testing.
+# Generate PASSWORD_HASH with: npm run hash-password
+PASSWORD_HASH=pbkdf2$sha256$310000$replace-with-generated-value
+
+# Generate once with: openssl rand -base64 48
+SESSION_SECRET=replace-with-a-long-random-session-secret
